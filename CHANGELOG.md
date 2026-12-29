@@ -1,4 +1,13 @@
 
+## [0.2.0](https://github.com/m13tLabs/kc-config-templater/compare/v0.1.1...v0.2.0) (2026-12-29)
+
+### Features
+
+* **Secrets:** Allow refs from envSecrets ([5781d88](https://github.com/m13tLabs/kc-config-templater/commit/5781d8861400d0a3218934fe1d75d537eebe6e42))
+
+
+
+
 ## [0.1.1](https://github.com/m13tLabs/kc-config-templater/compare/...v0.1.1) (2026-11-22)
 
 ### Bug Fixes
