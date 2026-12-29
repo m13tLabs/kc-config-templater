@@ -228,6 +228,24 @@ managed:
   label: "Sys"           # used only for the human-readable generated secret key
 ```
 
+### Env-substituted secrets for single identifiers
+
+To move one secret to env-var substitution without a naming convention, list
+it under `envSecrets`, grouped by `valuesSegment` (`clients`,
+`identityProviders`, `keyProvider`, or your own):
+
+```yaml
+envSecrets:
+  clients:
+    nextcloud: NEXTCLOUD_CLIENT_SECRET_VALUE
+```
+
+The client's `secret` becomes `$(env:NEXTCLOUD_CLIENT_SECRET_VALUE)`, while its
+`clientId` stays unchanged. The value is still written to the secrets file,
+always as a flat key (`kcClientNextcloudClientSecret`). The list applies to
+every realm, so the export fails if two realms hold different values for the
+same identifier. Identifiers matching `managed.prefix` cannot be listed.
+
 ## Configuration
 
 All of the above is configurable via `--config path/to/config.yaml` (see

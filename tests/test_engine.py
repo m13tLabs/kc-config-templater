@@ -304,3 +304,47 @@ def test_round_trip_through_nested_structure():
     rendered = detemplatize(result.templated, config, reloaded_secrets)
     assert rendered.missing == []
     assert rendered.rendered == APPS_RAW
+
+
+def env_secrets_config(**kwargs) -> EngineConfig:
+    return EngineConfig(env_secrets={"clients": {"blogs": "BLOGS_SECRET"}}, **kwargs)
+
+
+def test_env_secret_replaces_only_the_secret_field():
+    result = templatize(APPS_RAW, env_secrets_config())
+    blogs = result.templated["clients"][0]
+    assert blogs == {"clientId": "blogs", "secret": "$(env:BLOGS_SECRET)"}
+    assert result.secrets["kcClientBlogsClientSecret"] == "realBlogsSecret333"
+    assert result.warnings == []
+
+
+def test_env_secret_stays_flat_in_nested_structure():
+    result = templatize(APPS_RAW, env_secrets_config(secret_structure="nested"))
+    assert result.secret_tree["kcClientBlogsClientSecret"] == "realBlogsSecret333"
+    assert "blogs" not in result.secret_tree["kcClientSecrets"]
+
+
+def test_env_secret_applies_to_all_shared_fields_after_suffix_stripping():
+    config = EngineConfig(
+        env_secrets={"identityProviders": {"apple": "APPLE_KEY"}, "keyProvider": {"hmac": "HMAC"}}
+    )
+    templated = templatize(APPS_RAW, config).templated
+    apple = templated["identityProviders"][1]["config"]
+    assert apple == {"clientSecret": "$(env:APPLE_KEY)", "p8Content": "$(env:APPLE_KEY)"}
+    providers = templated["components"]["org.keycloak.keys.KeyProvider"]
+    assert providers[0]["config"]["secret"] == ["$(env:HMAC)"]
+
+
+def test_env_secret_conflicting_value_raises():
+    seen = {"kcClientBlogsClientSecret": "otherValue"}
+    with pytest.raises(ValueError, match="BLOGS_SECRET"):
+        templatize(APPS_RAW, env_secrets_config(), seen)
+
+
+def test_env_secret_placeholder_survives_render():
+    config = env_secrets_config()
+    result = templatize(APPS_RAW, config)
+    rendered = detemplatize(result.templated, config, result.secrets)
+    assert rendered.rendered["clients"][0]["secret"] == "$(env:BLOGS_SECRET)"
+    assert rendered.missing == []
+

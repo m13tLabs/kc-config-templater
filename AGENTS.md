@@ -131,6 +131,13 @@ password-type credential (handled separately in
 credential to use isn't a fixed index), all go through this path when
 `managed.enabled` and the identifier matches.
 
+**Per-identifier env secrets** (`EngineConfig.env_secrets`, YAML
+`envSecrets`): explicit `valuesSegment -> identifier -> env var name`
+exceptions from the Values placeholder. Only the secret field(s) are replaced,
+not the identifier (unlike `managed`). Keys are matched after `strip_suffix`,
+have no realm suffix (two differing values raise `ValueError`), and stay flat
+in `secret_tree`. This is caller data in config, not a map in the code.
+
 **Secret structure** (`EngineConfig.secret_structure`, `"flat"` by default,
 or `"nested"`): this controls only the *shape* of the generated/consumed
 secrets file, not the mechanical naming above - the flat `secret_key`
@@ -265,7 +272,7 @@ and fixed in commit `916162c` - see below.
   here) against a real live Keycloak + docker-compose stack, producing
   byte-for-byte identical placeholder/secrets output to the prior
   implementation.
-- Test suite: 35 tests across `test_naming.py`/`test_config.py`/
+- Test suite: 45 tests across `test_naming.py`/`test_config.py`/
   `test_engine.py`, plus the CI `docker` job's smoke test. Keep this number
   roughly current in mind when judging whether a change has adequate
   coverage - a new `ScanTarget` field, a new `EngineConfig` option, or a new

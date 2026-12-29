@@ -180,6 +180,8 @@ def templatize(raw: Json, config: EngineConfig, seen: dict[str, str] | None = No
                     set_path(doc, id_path, env_placeholder(name_var))
                     covered.add(id_path)
 
+            env_var = config.env_secrets.get(target.values_segment, {}).get(identifier)
+
             for field_path_rel in target.fields:
                 field_path = target.container + (idx,) + field_path_rel
                 original = get_path(doc, field_path)
@@ -195,6 +197,20 @@ def templatize(raw: Json, config: EngineConfig, seen: dict[str, str] | None = No
                     )
                     # Managed secrets stay flat regardless of secret_structure - see
                     # EngineConfig.secret_structure.
+                    secret_tree[secret_key] = original
+                elif env_var:
+                    secret_key = (
+                        f"{config.secret_key_prefix}{target.category_prefix}"
+                        f"{to_pascal(identifier)}{target.field_label}"
+                    )
+                    known = {**seen, **secrets}.get(secret_key, original)
+                    if known != original:
+                        raise ValueError(
+                            f"envSecrets.{target.values_segment}.{identifier}: realm {realm!r} has a "
+                            f"different value than one already seen, but {env_var} can only hold one."
+                        )
+                    placeholder = env_placeholder(env_var)
+                    # Flat like managed secrets: not part of any Values map.
                     secret_tree[secret_key] = original
                 else:
                     secret_key, values_path, effective_identifier = _derive_values_naming(

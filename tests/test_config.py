@@ -81,3 +81,25 @@ def test_load_overrides_secret_structure(tmp_path: Path):
 def test_invalid_secret_structure_raises():
     with pytest.raises(ValueError, match="secret_structure"):
         EngineConfig(secret_structure="bogus")
+
+
+@pytest.mark.parametrize(
+    ("env_secrets", "message"),
+    [
+        ({"client": {"blogs": "BLOGS"}}, "is unknown"),
+        ({"clients": ["blogs"]}, "must map"),
+        ({"clients": {"blogs": "NOT-VALID"}}, "valid env var name"),
+        ({"clients": {"kc-master-x": "X"}}, "managed.prefix"),
+    ],
+)
+def test_env_secrets_invalid_config_raises(env_secrets, message):
+    managed = ManagedConfig(enabled=True, prefix="kc-master-", env_prefix="KC_", label="Master")
+    with pytest.raises((TypeError, ValueError), match=message):
+        EngineConfig(env_secrets=env_secrets, managed=managed)
+
+
+def test_env_secrets_loaded_from_yaml(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text("envSecrets:\n  clients:\n    blogs: BLOGS_SECRET\n")
+    assert EngineConfig.load(path).env_secrets == {"clients": {"blogs": "BLOGS_SECRET"}}
+

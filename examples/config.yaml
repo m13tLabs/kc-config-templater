@@ -48,3 +48,9 @@ managed:
 #     categoryPrefix: "LdapProvider"
 #     fieldLabel: "BindCredential"
 #     valuesSegment: "ldapProvider"
+
+# Move single secrets to `$(env:...)` without a naming convention, grouped by
+# valuesSegment. Only the secret field is replaced, not the identifier.
+# envSecrets:
+#   clients:
+#     nextcloud: NEXTCLOUD_CLIENT_SECRET_VALUE

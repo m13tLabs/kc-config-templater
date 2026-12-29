@@ -5,6 +5,7 @@ discovery + naming algorithm) is fixed and lives in engine.py/naming.py.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -135,6 +136,10 @@ class EngineConfig:
     secret_key_prefix: str = "kc"
     scan_targets: tuple[ScanTarget, ...] = DEFAULT_SCAN_TARGETS
     managed: ManagedConfig = field(default_factory=ManagedConfig)
+    # values_segment -> identifier -> env var name. Explicit exceptions whose
+    # secret becomes `$(env:<name>)` instead of a Values placeholder. Unlike
+    # `managed`, the identifier itself is left as it is.
+    env_secrets: dict[str, dict[str, str]] = field(default_factory=dict)
     warning_suffix_pattern: str = DEFAULT_WARNING_SUFFIX_PATTERN
     secret_structure: str = "flat"
 
@@ -144,6 +149,24 @@ class EngineConfig:
                 f"secret_structure must be one of {VALID_SECRET_STRUCTURES}, "
                 f"got {self.secret_structure!r}"
             )
+        self._validate_env_secrets()
+
+    def _validate_env_secrets(self) -> None:
+        segments = sorted({t.values_segment for t in self.scan_targets})
+        for segment, entries in self.env_secrets.items():
+            if segment not in segments:
+                raise ValueError(f"envSecrets.{segment} is unknown, expected one of {segments}")
+            if not isinstance(entries, dict):
+                raise TypeError(f"envSecrets.{segment} must map identifiers to env var names")
+            for identifier, var_name in entries.items():
+                if not isinstance(var_name, str) or not re.fullmatch(r"[A-Za-z0-9_]+", var_name):
+                    raise ValueError(
+                        f"envSecrets.{segment}.{identifier} is not a valid env var name: {var_name!r}"
+                    )
+                if self.managed.enabled and identifier.startswith(self.managed.prefix):
+                    raise ValueError(
+                        f"envSecrets.{segment}.{identifier} is already covered by managed.prefix"
+                    )
 
     @staticmethod
     def default() -> EngineConfig:
@@ -175,6 +198,9 @@ class EngineConfig:
                 env_prefix=m.get("envPrefix"),
                 label=m.get("label"),
             )
+
+        if "envSecrets" in raw:
+            kwargs["env_secrets"] = raw["envSecrets"] or {}
 
         if "scanTargets" in raw:
             targets = []
